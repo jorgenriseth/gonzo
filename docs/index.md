@@ -30,8 +30,8 @@ This documentation covers:
 
 ## Getting Started
 
-Start with the [Setup Guide](gonzo-readme-setup.ipynb) to download the data, or
-to configure your environment and executing the processing pipeline. Then use
+Start with the [Setup Guide](setup-pipeline.md) to download the data, configure
+your environment, and execute the processing pipeline. Then use
 the sidebar to navigate to topics of interest.
 
 ## Dataset Information

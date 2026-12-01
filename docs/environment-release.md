@@ -98,11 +98,13 @@ First build the library and companion locally using gmri2fem's
 [release instructions](https://github.com/jorgenriseth/gMRI2FEM/blob/main/README.md#contributors-and-release-maintainers).
 Save the root manifest and lock as described above, then temporarily prepend
 the absolute `file://` URL of `../gmri2fem/dist/conda` to the root workspace
-channels. Set `gmri2fem-fsl` and `gmri2fem` in `[dependencies]` to the versions
-of the locally built artifacts, so the intended library is selected even if the
-companion supports multiple versions. Run the same lock, install, and
-validation commands as above; inspect the lock to confirm both artifacts came
-from the local channel. Restore the saved files and reinstall afterward. Do not
+channels. Pin `gmri2fem-fsl` and add `gmri2fem` in `[dependencies]` at the
+versions of the locally built artifacts, so the intended library is selected
+even if the companion supports multiple versions. Run the same lock, install,
+and validation commands as above; inspect the lock to confirm both artifacts
+came from the local channel. The environment metadata test intentionally rejects
+this temporary local-channel lock; run it again after restoring the released
+manifest and lock. Restore the saved files and reinstall afterward. Do not
 commit the local-channel manifest or lock.
 
 ## Container
@@ -112,14 +114,48 @@ tests. Greedy is downloaded from SourceForge's nightly URL, so record the
 version printed by `greedy -version` for each built image.
 
 ```bash
-docker build -f docker/Dockerfile -t gonzo:rehearsal .
+docker build -f docker/Dockerfile -t jorgenriseth/gonzo:2026.11.26 .
+docker run --rm jorgenriseth/gonzo:2026.11.26 \
+  python -c "from importlib.metadata import version; print(version('gmri2fem'))"
+docker run --rm jorgenriseth/gonzo:2026.11.26 greedy -version
+docker push jorgenriseth/gonzo:2026.11.26
+apptainer build gonzo-pixi-2026.11.26.sif docker://jorgenriseth/gonzo:2026.11.26
 ```
 
-Image construction runs non-root environment
-smoke tests. Do not update the existing SIF or pipeline container reference
-until those tests and real-data validation pass. Fetch images by immutable
-tag/digest rather than assuming today's `latest` matches an existing SIF.
-Record the Gonzo commit, package versions, lock checksum, and image digest.
+Image construction runs non-root environment smoke tests. Do not overwrite
+existing image tags: use date-based tags (`YYYY.MM.DD`) so container releases
+are distinct from Gonzo's repository version. Record the Gonzo commit,
+gmri2fem and other package versions, `pixi.lock` checksum, Greedy version, and
+image digest for each release. Read the registry digest from the push output or
+with:
+
+```bash
+docker image inspect --format='{{index .RepoDigests 0}}' \
+  jorgenriseth/gonzo:2026.11.26
+```
+
+### Published image: 2026.11.26
+
+- Docker Hub digest: `sha256:d7e6b929078ce8b096a7171d27f54d261311dc9720a183965b9253a360688346`
+- gmri2fem: `0.3.1`
+- Greedy: `1.3.0-alpha` (commit `62c3639024c2fa6b3f170706711e321d2ed9678d`)
+- `pixi.lock` SHA-256: `7c051a18b3524627e913cddd9a8355e51fc2e22a263064c353c92c40575a4d3c`
+- Gonzo base commit: `71b0e689b305b5c8cb0c6a8cffe2e20663f42cb5`
+
+The image was built from a working tree with local changes; the base commit
+alone does not reproduce its full source tree.
+
+Do not move `latest` or replace a validated SIF until the image has passed
+real-data pipeline validation. After validation, update `latest` explicitly:
+
+```bash
+docker tag jorgenriseth/gonzo:2026.11.26 jorgenriseth/gonzo:latest
+docker push jorgenriseth/gonzo:latest
+```
+
+Build each release to a versioned SIF filename first. After validating it with
+the local-singularity profile, point `Snakefile` at that SIF or replace the
+working `gonzo-pixi.sif`; keep the prior SIF until validation is complete.
 
 For inspection, avoid resolving the host's manifest through Apptainer:
 
@@ -130,6 +166,3 @@ apptainer exec --pwd /gonzo gonzo-pixi.sif \
 ```
 
 FreeSurfer/FastSurfer setup and licensing remain external requirements.
-The legacy `fenics2mri_workflow` still references an old source-checkout script
-not shipped by the current package. That optional rule is an explicit adoption
-blocker if needed; it must gain a tested installed interface before use.

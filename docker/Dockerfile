@@ -25,8 +25,8 @@ COPY scripts/ ./scripts/
 COPY snakeprofiles/ ./snakeprofiles/
 COPY workflows/ ./workflows/
 
-RUN groupadd -r gonzo_group && useradd -r -g gonzo_group -s /bin/bash gonzo_user && \
-    chown -R gonzo_user:gonzo_group /gonzo
+RUN groupadd -r gonzo_group && useradd -r -m -g gonzo_group -s /bin/bash gonzo_user && \
+    chown gonzo_user:gonzo_group /gonzo
 USER gonzo_user
 RUN pixi run --locked python scripts/validate_environment.py
 ENTRYPOINT ["pixi", "run", "--locked"]

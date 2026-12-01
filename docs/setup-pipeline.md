@@ -47,30 +47,37 @@ package manager:
 curl -fsSL https://pixi.sh/install.sh | sh
 ```
 
-Activate the pixi environment (if you have any issues, try to deactivate your
-conda environment), and activate post-link-scripts needed by fsl.
+Install the exact locked environment and run the environment checks:
 
 ```bash
-pixi shell --run-post-link-scripts
+pixi install --locked --run-post-link-scripts
+pixi run --locked python scripts/validate_environment.py
 ```
+
+For interactive use, activate it with `pixi shell --locked`. Alternatively,
+prefix individual commands with `pixi run --locked`.
 
 Download the source-data, and unpack into `mri_dataset`
 
 ```bash
-python scripts/zenodo_download.py --filename mri-dataset.zip --output /tmp
+pixi run --locked python scripts/zenodo_download.py --filename mri-dataset.zip --output /tmp
 unzip -o /tmp/mri-dataset.zip -d .
 ```
 
-Download the `jorgenriseth/gonzo:latest` container for use with apptainer
+Download the pinned pipeline container for use with Apptainer:
 
 ```bash
-apptainer build gonzo-pixi.sif docker://jorgenriseth/gonzo:latest
+apptainer build gonzo-pixi.sif docker://jorgenriseth/gonzo:2026.11.26
 ```
 
+The container tag identifies the published environment. Do not assume that
+`latest` refers to this image; the release instructions explain when it will be
+updated.
+
 Acquire a FreeSurfer license from
-(<https://surfer.nmr.mgh.harvard.edu/fswiki/License>), and move the license-file
-into `./docker/license.txt` if you're using singularity (yeah, I know the
-directory naming is suboptimal).
+<https://surfer.nmr.mgh.harvard.edu/fswiki/License> and place it at
+`./docker/license.txt`. The pipeline's FreeSurfer/FastSurfer steps require this
+license whether you use the container profile or the local profile.
 
 ## Executing the pipeline
 
@@ -95,16 +102,33 @@ following command from the root directory:
 snakemake --profile snakeprofiles/local-singularity --cores all -p
 ```
 
+If you are not in an activated Pixi shell, run it as:
+
+```bash
+pixi run --locked snakemake --profile snakeprofiles/local-singularity --cores all -p
+```
+
+To run Snakemake without wrapping all rules in the Gonzo container, use the
+`local` profile instead:
+
+```bash
+snakemake --profile snakeprofiles/local --cores all -p
+```
+
+This still requires Apptainer for the FreeSurfer/FastSurfer steps. Greedy is
+included in the Gonzo container but is not part of the Pixi environment, so
+install it separately when using the local profile.
+
 **NB1**: Running the pipeline in its entirety will typically take 24-48h on a
-medium level laptop. Using a cluster allows for greater parallellization and
-will typically allow the pipeline to finish within the day.
+medium level laptop. The repository includes local profiles only; cluster
+execution requires a site-specific Snakemake profile and configuration.
 
 **NB2**: Some of the software in the pipeline can be somewhat fickle, and may
 crash if the total memory load gets too large. As Snakemake attempts to run
 independent rules in parallell, this can happen often. The easy fix is to retry
 the runs with a lower thread/core count, as specified by the `--cores` option.
-The better solution, is to use a cluster. See the Snakemake documentation for
-details on
+For cluster execution, configure a site-specific Snakemake profile. See the
+Snakemake documentation for details on
 [cluster execution](https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/cluster-generic.html)
 or configuring
 [profiles](https://snakemake.readthedocs.io/en/stable/executing/cli.html#profiles).

@@ -5,7 +5,7 @@ shell.executable("bash")
 
 configfile: "snakeconfig.yaml"
 container: "gonzo-pixi.sif"
-#container: "docker://jorgenriseth/gonzo:latest"
+#container: "docker://jorgenriseth/gonzo:2026.11.26"
 
 if DeploymentMethod.APPTAINER in workflow.deployment_settings.deployment_method:
   shell.prefix(
